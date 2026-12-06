@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { categoryStats, type Summary } from '../lib/ledger';
-import { PLATFORMS, soldPricesUrl } from '../lib/links';
+import { PRICE_REFERENCES, REGIONS, visiblePlatforms } from '../lib/links';
 import { normalizeQuery, uncovered, type Interval } from '../lib/ranges';
 import { today, uid, useStore } from '../lib/store';
 import type { SearchRange, Watch } from '../lib/types';
-import { Empty, Field, fmtDate, num, Sheet, useMoney } from '../ui';
+import { Empty, Field, fmtDate, num, PhotoField, Sheet, Thumb, useMoney } from '../ui';
 
 export function Search({ summary }: { summary: Summary }) {
   const { watches, items, ranges, settings, save, remove } = useStore();
@@ -19,6 +19,7 @@ export function Search({ summary }: { summary: Summary }) {
   const rangeBox = useRef<HTMLElement>(null);
 
   const q = normalizeQuery(query);
+  const platforms = visiblePlatforms(settings.hiddenPlatforms);
   const cutoff = settings.rangeMemoryDays > 0
     ? new Date(Date.now() - settings.rangeMemoryDays * 86_400_000).toISOString().slice(0, 10)
     : '';
@@ -63,6 +64,7 @@ export function Search({ summary }: { summary: Summary }) {
             const ok = w.maxBuy <= summary.cash;
             return (
               <li key={w.id} className={ok ? '' : 'dim'}>
+                <Thumb photos={w.photos} />
                 <div onClick={() => setWatchForm(w)}>
                   <b>{w.name}</b>
                   <small>
@@ -107,6 +109,14 @@ export function Search({ summary }: { summary: Summary }) {
           <Field label="Mot-clé" hint="Laisser vide pour une recherche générale. Chaque mot-clé a son propre historique.">
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ex. lego, vélo route, switch…" />
           </Field>
+          {query.trim() && (
+            <div className="refs">
+              <small>Prix de revente :</small>
+              {PRICE_REFERENCES.map((r) => (
+                <a key={r.name} href={r.url(query.trim())} target="_blank" rel="noreferrer">{r.name}</a>
+              ))}
+            </div>
+          )}
           {recentQueries.length > 0 && (
             <div className="chips">
               {recentQueries.map((r) => (
@@ -151,13 +161,22 @@ export function Search({ summary }: { summary: Summary }) {
                   À chercher : <b>{p[0]} – {p[1]} {settings.currency}</b>
                   {!force && (p[0] !== request[0] || p[1] !== request[1]) && <small> (le reste est déjà fait)</small>}
                 </div>
-                <div className="platforms">
-                  {PLATFORMS.map((pl) => (
-                    <a key={pl.id} href={pl.url(query.trim(), p[0], p[1])} target="_blank" rel="noreferrer" onClick={() => record(p)}>
-                      {pl.name}{!pl.priceFilter && <sup>*</sup>}
-                    </a>
-                  ))}
-                </div>
+                {REGIONS.map((region) => {
+                  const list = platforms.filter((pl) => pl.region === region);
+                  if (!list.length) return null;
+                  return (
+                    <div key={region}>
+                      <div className="region">{region}</div>
+                      <div className="platforms">
+                        {list.map((pl) => (
+                          <a key={pl.id} href={pl.url(query.trim(), p[0], p[1])} target="_blank" rel="noreferrer" onClick={() => record(p)}>
+                            {pl.name}{!pl.priceFilter && <sup>*</sup>}
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
                 <button className="link" onClick={() => record(p)}>Marquer comme recherché sans ouvrir</button>
               </div>
             ))
@@ -181,19 +200,22 @@ function WatchForm({ watch, onClose }: { watch: Watch | null; onClose: () => voi
     maxBuy: watch ? String(watch.maxBuy) : '',
     expectedSale: watch ? String(watch.expectedSale) : '',
     notes: watch?.notes ?? '',
+    url: watch?.url ?? '',
   });
+  const [photos, setPhotos] = useState<string[]>(watch?.photos ?? []);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     save<Watch>({
       kind: 'watch', id: watch?.id ?? uid(), name: f.name.trim(), category: f.category.trim(),
-      maxBuy: num(f.maxBuy), expectedSale: num(f.expectedSale), notes: f.notes,
+      maxBuy: num(f.maxBuy), expectedSale: num(f.expectedSale), notes: f.notes, photos, url: f.url.trim(),
     });
     onClose();
   };
   return (
     <Sheet title={watch ? 'Objet repéré' : 'Repérer un objet rentable'} onClose={onClose}>
       <form onSubmit={submit}>
+        <PhotoField photos={photos} onChange={setPhotos} />
         <Field label="Objet / mot-clé"><input required value={f.name} onChange={set('name')} placeholder="ex. Nintendo Switch" /></Field>
         <Field label="Catégorie"><input value={f.category} onChange={set('category')} /></Field>
         <div className="grid2">
@@ -201,9 +223,18 @@ function WatchForm({ watch, onClose }: { watch: Watch | null; onClose: () => voi
           <Field label="Revente estimée"><input required inputMode="decimal" value={f.expectedSale} onChange={set('expectedSale')} /></Field>
         </div>
         {f.name && (
-          <a className="link" href={soldPricesUrl(f.name)} target="_blank" rel="noreferrer">Voir les prix réellement vendus (eBay) ↗</a>
+          <div className="refs">
+            <small>Vérifier la revente :</small>
+            {PRICE_REFERENCES.map((r) => (
+              <a key={r.name} href={r.url(f.name)} target="_blank" rel="noreferrer">{r.name}</a>
+            ))}
+          </div>
         )}
         <p className="ok">Marge visée : {m(num(f.expectedSale) - num(f.maxBuy), true)}</p>
+        <Field label="Lien de l'annonce (optionnel)">
+          <input type="url" value={f.url} onChange={set('url')} placeholder="https://…" />
+        </Field>
+        {f.url && <a className="link" href={f.url} target="_blank" rel="noreferrer">Ouvrir l'annonce ↗</a>}
         <Field label="Notes"><textarea rows={2} value={f.notes} onChange={set('notes')} /></Field>
         <div className="form-actions">
           {watch && <button type="button" className="danger" onClick={() => (remove(watch.id), onClose())}>Supprimer</button>}

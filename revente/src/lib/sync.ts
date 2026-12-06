@@ -67,6 +67,17 @@ export async function pullAll(cfg: SyncConfig): Promise<AnyRecord[]> {
   }
 }
 
+/** Envoie une photo dans le stockage Supabase (bucket public « photos ») et renvoie son URL. */
+export async function uploadPhoto(cfg: SyncConfig, path: string, blob: Blob): Promise<string> {
+  const sb = client(cfg);
+  const { error } = await sb.storage.from('photos').upload(`${cfg.group}/${path}`, blob, {
+    contentType: blob.type || 'image/jpeg',
+    upsert: true,
+  });
+  if (error) throw new Error('Photo : ' + error.message);
+  return sb.storage.from('photos').getPublicUrl(`${cfg.group}/${path}`).data.publicUrl;
+}
+
 export function subscribe(cfg: SyncConfig, onRecord: (r: AnyRecord) => void): () => void {
   const sb = client(cfg);
   const channel = sb

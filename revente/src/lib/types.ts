@@ -15,6 +15,8 @@ export interface Settings extends Base {
   currency: string;
   /** Durée (jours) pendant laquelle une tranche recherchée est mémorisée ; 0 = toujours */
   rangeMemoryDays: number;
+  /** Sites d'annonces masqués dans la recherche */
+  hiddenPlatforms?: string[];
 }
 
 /** Apport d'argent dans la caisse commune */
@@ -51,6 +53,8 @@ export interface Item extends Base {
   saleDate?: string;
   salePlatform?: string;
   notes?: string;
+  /** Photos : URL (stockage en ligne) ou image locale (data:) en attente d'envoi */
+  photos?: string[];
 }
 
 /** Tranche de prix déjà recherchée pour un mot-clé */
@@ -70,6 +74,9 @@ export interface Watch extends Base {
   maxBuy: number;
   expectedSale: number;
   notes?: string;
+  photos?: string[];
+  /** Lien vers une annonce intéressante */
+  url?: string;
 }
 
 export type AnyRecord = Settings | Contribution | Withdrawal | Item | SearchRange | Watch;

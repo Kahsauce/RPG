@@ -21,8 +21,20 @@ Une seule app pour Android et iPhone, à installer depuis le navigateur (pas bes
 - **Recherche par tranche de prix, sans doublon** : l'app mémorise les tranches déjà cherchées par mot-clé.
   Après 0–100, une demande 0–234 ne propose que **100–234** ; 0–300 après 0–50 et 100–200 donne 50–100 et 200–300.
   Mémoire réglable (1 j, 3 j, 7 j, 30 j, toujours), car de nouvelles annonces arrivent.
-- Liens directs avec filtre de prix : Ricardo, Facebook Marketplace, eBay, Vinted, Leboncoin (Tutti/Anibis : prix à régler sur le site).
-  Les formats d'URL sont dans `src/lib/links.ts`.
+- **20 sites d'annonces**, classés par pays, avec filtre de prix dans le lien quand le site le permet :
+  - Suisse : Ricardo, Tutti, Anibis, Facebook Marketplace, eBay.ch, PetitesAnnonces
+  - France : Leboncoin, Vinted, eBay.fr, Rakuten
+  - Allemagne / Autriche : Kleinanzeigen, eBay.de, Willhaben
+  - Italie / Espagne / Benelux : Subito, Wallapop, 2ememain, Marktplaats
+  - International : Google Shopping, Etsy, Catawiki
+
+  Ceux que vous n'utilisez pas se masquent dans **Réglages**. Les formats d'URL sont dans `src/lib/links.ts`.
+- **Prix de revente** : liens vers les ventes réellement conclues (eBay vendus), Back Market, Google Shopping…
+
+### Photos
+- Photos sur les objets achetés et les objets repérés (appareil photo ou galerie), vignette dans les listes, agrandissement au toucher.
+- Réduites automatiquement sur le téléphone (~1000 px) ; avec la synchro, elles sont envoyées dans le stockage Supabase
+  et visibles sur les deux téléphones.
 
 ## Lancer en local
 
@@ -39,13 +51,12 @@ npm run build    # version de production dans dist/
 Sans synchro, les données restent sur le téléphone (sauvegarde possible en JSON dans les réglages).
 
 1. Créer un projet sur https://supabase.com (gratuit).
-2. SQL Editor → coller le contenu de `supabase.sql` → Run.
+2. SQL Editor → coller le contenu de `supabase.sql` → Run (crée la table et l'espace pour les photos).
 3. Project Settings → API : copier **Project URL** et **anon public key**.
 4. Soit les mettre dans `.env` (voir `.env.example`) avant le build, soit les saisir dans **Réglages** de l'app.
 5. Sur les deux téléphones, saisir le **même code du duo** (long, difficile à deviner) → Connecter.
 
-> Sécurité : la clé anon + le code du duo donnent accès aux données. Suffisant entre deux associés ;
-> pour plus, ajouter une vraie connexion (Supabase Auth).
+> Pas de mot de passe : le code du duo sert de clé. Choisissez-le long et ne le partagez qu'entre vous deux.
 
 ## Mettre en ligne pour l'installer sur les téléphones
 

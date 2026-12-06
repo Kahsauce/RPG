@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { itemCost, itemProfit, type Summary } from '../lib/ledger';
 import { today, uid, useStore } from '../lib/store';
 import type { Item, PartnerId } from '../lib/types';
-import { Empty, Field, fmtDate, num, PartnerPicker, Sheet, useMoney } from '../ui';
+import { Empty, Field, fmtDate, num, PartnerPicker, PhotoField, Sheet, Thumb, useMoney } from '../ui';
 
 type Filter = 'stock' | 'sold' | 'all';
 
@@ -35,6 +35,7 @@ export function Stock({ summary, action, clearAction }: { summary: Summary; acti
           const p = itemProfit(i);
           return (
             <li key={i.id} onClick={() => setEditing(i)}>
+              <Thumb photos={i.photos} />
               <div>
                 <b>{i.name}</b>
                 <small>
@@ -75,6 +76,7 @@ function ItemForm({ item, cash, onClose }: { item: Item | null; cash: number; on
     salePlatform: item?.salePlatform ?? '',
     notes: item?.notes ?? '',
   });
+  const [photos, setPhotos] = useState<string[]>(item?.photos ?? []);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const categories = [...new Set(items.map((i) => i.category).filter(Boolean))];
 
@@ -101,6 +103,7 @@ function ItemForm({ item, cash, onClose }: { item: Item | null; cash: number; on
       saleDate: f.sold ? f.saleDate : undefined,
       salePlatform: f.sold ? f.salePlatform : undefined,
       notes: f.notes,
+      photos,
     });
     onClose();
   };
@@ -108,6 +111,7 @@ function ItemForm({ item, cash, onClose }: { item: Item | null; cash: number; on
   return (
     <Sheet title={item ? item.name : 'Nouvel achat'} onClose={onClose}>
       <form onSubmit={submit}>
+        <PhotoField photos={photos} onChange={setPhotos} />
         <Field label="Objet"><input required value={f.name} onChange={set('name')} placeholder="ex. Lego Technic 42115" /></Field>
         <Field label="Catégorie">
           <input list="cats" value={f.category} onChange={set('category')} placeholder="ex. Lego, Vélo, Console…" />

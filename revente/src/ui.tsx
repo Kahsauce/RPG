@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { compressPhoto } from './lib/photos';
 import { useStore } from './lib/store';
 import type { PartnerId } from './lib/types';
 
@@ -63,3 +64,50 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 export const fmtDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('fr-CH', { day: 'numeric', month: 'short' });
+
+/** Photos d'un objet : ajout (appareil photo ou galerie), aperçu, suppression. */
+export function PhotoField({ photos, onChange }: { photos: string[]; onChange: (p: string[]) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<string | null>(null);
+  const add = async (files: File[]) => {
+    if (!files.length) return;
+    setBusy(true);
+    try {
+      const out: string[] = [];
+      for (const f of files) out.push(await compressPhoto(f));
+      onChange([...photos, ...out]);
+    } catch {
+      alert("Impossible de lire cette photo.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="photos">
+      {photos.map((src, i) => (
+        <div key={src.slice(-40) + i} className="photo">
+          <img src={src} alt="" onClick={() => setView(src)} />
+          <button type="button" aria-label="Retirer la photo" onClick={() => onChange(photos.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      <label className="photo add">
+        {busy ? '…' : '+ Photo'}
+        <input type="file" accept="image/*" multiple hidden onChange={(e) => { add(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
+      </label>
+      {view && <PhotoViewer src={view} onClose={() => setView(null)} />}
+    </div>
+  );
+}
+
+export function PhotoViewer({ src, onClose }: { src: string; onClose: () => void }) {
+  return (
+    <div className="viewer" onClick={(e) => { e.stopPropagation(); onClose(); }}>
+      <img src={src} alt="" />
+    </div>
+  );
+}
+
+export function Thumb({ photos }: { photos?: string[] }) {
+  if (!photos?.length) return null;
+  return <img className="thumb" src={photos[0]} alt="" loading="lazy" />;
+}

@@ -3,6 +3,7 @@ import { useStore } from '../lib/store';
 import { getSavedSyncFields, hasBuiltInServer, setSyncConfig } from '../lib/sync';
 import type { Settings as S } from '../lib/types';
 import { Field, num } from '../ui';
+import { defaultHidden, PLATFORMS, REGIONS } from '../lib/links';
 
 export function Settings() {
   const { settings, save, sync, exportJson, importJson } = useStore();
@@ -14,6 +15,8 @@ export function Settings() {
     currency: settings.currency,
     memory: String(settings.rangeMemoryDays),
   });
+  const [hidden, setHidden] = useState<string[]>(settings.hiddenPlatforms ?? defaultHidden());
+  const toggle = (id: string) => setHidden(hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id]);
   const saved = getSavedSyncFields();
   const builtIn = hasBuiltInServer();
   const [sf, setSf] = useState({ url: saved.url ?? '', key: saved.key ?? '', group: saved.group ?? '' });
@@ -27,6 +30,7 @@ export function Settings() {
       profitSplit: f.prorata ? 'prorata' : Math.min(100, Math.max(0, num(f.pctA))),
       currency: f.currency.trim() || 'CHF',
       rangeMemoryDays: num(f.memory),
+      hiddenPlatforms: hidden,
     });
     setMsg('Réglages enregistrés');
   };
@@ -88,6 +92,22 @@ export function Settings() {
             </select>
           </Field>
         </div>
+        <Field label="Sites d'annonces affichés dans la recherche">
+          <div>
+            {REGIONS.map((r) => (
+              <div key={r}>
+                <div className="region">{r}</div>
+                <div className="toggles">
+                  {PLATFORMS.filter((p) => p.region === r).map((p) => (
+                    <button key={p.id} type="button" className={hidden.includes(p.id) ? 'chip' : 'chip on'} onClick={() => toggle(p.id)}>
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Field>
         <button className="primary" type="submit">Enregistrer</button>
       </form>
 
@@ -102,7 +122,7 @@ export function Settings() {
             <Field label="Clé anon Supabase"><input value={sf.key} onChange={(e) => setSf({ ...sf, key: e.target.value })} /></Field>
           </>
         )}
-        <Field label="Code du duo" hint="Le même code sur les deux téléphones. Choisissez-le long et difficile à deviner.">
+        <Field label="Code du duo" hint="Pas de mot de passe : le même code sur les deux téléphones suffit. Choisissez-le long et difficile à deviner.">
           <input value={sf.group} onChange={(e) => setSf({ ...sf, group: e.target.value })} placeholder="ex. renard-bleu-8241-violon" />
         </Field>
         <div className="form-actions">

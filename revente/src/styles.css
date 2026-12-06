@@ -148,3 +148,18 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); bor
 .sheet-head h2 { font-size: 1.15rem; }
 .grid2 > .card + .card { margin-top: 0; }
 .actions + .card { margin-top: 12px; }
+
+.photos { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.photo { position: relative; width: 76px; height: 76px; border-radius: 10px; overflow: hidden; background: #e2e8f0; }
+.photo img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+.photo button { position: absolute; top: 3px; right: 3px; padding: 0; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgb(0 0 0 / 0.55); color: #fff; font-size: 0.7rem; }
+.photo.add { display: flex; align-items: center; justify-content: center; border: 2px dashed #cbd5e1; background: #fff; color: var(--brand); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.viewer { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.9); display: flex; align-items: center; justify-content: center; }
+.viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex: none; }
+.region { font-size: 0.75rem; color: var(--muted); margin: 10px 0 4px; }
+.region:first-child { margin-top: 0; }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.refs { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
+.refs a { font-size: 0.8rem; color: var(--brand); }
+.seg button { white-space: nowrap; }

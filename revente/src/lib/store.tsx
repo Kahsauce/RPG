@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AnyRecord, Contribution, Item, Kind, SearchRange, Settings, Watch, Withdrawal } from './types';
-import { getSyncConfig, pullAll, pushRecords, subscribe, type SyncConfig } from './sync';
+import { getSyncConfig, pullAll, pushRecords, subscribe, uploadPhoto, type SyncConfig } from './sync';
+import { dataUrlToBlob, isLocalPhoto } from './photos';
 
 const KEY = 'revente-duo:data';
 const DIRTY_KEY = 'revente-duo:dirty';
@@ -44,6 +45,16 @@ function mergeRecords(local: Map, incoming: AnyRecord[]): Map {
   return changed ? out : local;
 }
 
+async function uploadLocalPhotos(cfg: SyncConfig, r: AnyRecord): Promise<AnyRecord> {
+  if (!('photos' in r) || !r.photos?.some(isLocalPhoto)) return r;
+  const photos = await Promise.all(
+    r.photos.map(async (src) =>
+      isLocalPhoto(src) ? uploadPhoto(cfg, `${r.id}-${uid()}.jpg`, await dataUrlToBlob(src)) : src,
+    ),
+  );
+  return { ...r, photos } as AnyRecord;
+}
+
 export type SyncStatus = 'local' | 'syncing' | 'ok' | 'error';
 
 interface Store {
@@ -72,8 +83,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string>();
   const pushTimer = useRef<number>(undefined);
 
+  const quotaWarned = useRef(false);
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify(data));
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data));
+    } catch {
+      if (!quotaWarned.current) {
+        quotaWarned.current = true;
+        alert("Mémoire du téléphone pleine pour l'app : activez la synchro (les photos partent en ligne) ou supprimez des photos.");
+      }
+    }
   }, [data]);
 
   const persistDirty = () => localStorage.setItem(DIRTY_KEY, JSON.stringify([...dirty.current]));
@@ -83,9 +102,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setStatus('syncing');
     try {
       const ids = [...dirty.current];
-      const toPush = ids.map((id) => dataRef.current[id]).filter(Boolean);
+      const toPush = await Promise.all(
+        ids.map((id) => dataRef.current[id]).filter(Boolean).map((r) => uploadLocalPhotos(config, r)),
+      );
+      // remplace localement les images en attente par leur URL en ligne
+      setData((d) => {
+        const out = { ...d };
+        for (const r of toPush) if (out[r.id]?.updatedAt === r.updatedAt) out[r.id] = r;
+        return out;
+      });
       if (toPush.length) await pushRecords(config, toPush);
-      ids.forEach((id) => dirty.current.delete(id));
+      // ne retire de la file que ce qui n'a pas été re-modifié pendant l'envoi
+      for (const r of toPush) if (dataRef.current[r.id]?.updatedAt === r.updatedAt) dirty.current.delete(r.id);
       persistDirty();
       const remote = await pullAll(config);
       setData((d) => mergeRecords(d, remote));
