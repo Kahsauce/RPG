@@ -119,7 +119,7 @@ export function Settings() {
         {!builtIn && (
           <>
             <Field label="URL Supabase"><input value={sf.url} onChange={(e) => setSf({ ...sf, url: e.target.value })} placeholder="https://xxxx.supabase.co" /></Field>
-            <Field label="Clé anon Supabase"><input value={sf.key} onChange={(e) => setSf({ ...sf, key: e.target.value })} /></Field>
+            <Field label="Clé publishable Supabase" hint="Commence par sb_publishable_ (ou ancienne clé anon). Jamais la clé sb_secret_."><input value={sf.key} onChange={(e) => setSf({ ...sf, key: e.target.value })} /></Field>
           </>
         )}
         <Field label="Code du duo" hint="Pas de mot de passe : le même code sur les deux téléphones suffit. Choisissez-le long et difficile à deviner.">

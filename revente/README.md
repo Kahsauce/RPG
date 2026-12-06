@@ -52,7 +52,7 @@ Sans synchro, les données restent sur le téléphone (sauvegarde possible en JS
 
 1. Créer un projet sur https://supabase.com (gratuit).
 2. SQL Editor → coller le contenu de `supabase.sql` → Run (crée la table et l'espace pour les photos).
-3. Project Settings → API : copier **Project URL** et **anon public key**.
+3. Bouton **Connect** (ou Project Settings → API Keys) : copier la **Project URL** (https://xxxx.supabase.co) et la **publishable key** (`sb_publishable_...`). Jamais la clé `sb_secret_...`.
 4. Soit les mettre dans `.env` (voir `.env.example`) avant le build, soit les saisir dans **Réglages** de l'app.
 5. Sur les deux téléphones, saisir le **même code du duo** (long, difficile à deviner) → Connecter.
 
