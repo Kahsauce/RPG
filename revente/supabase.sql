@@ -17,6 +17,11 @@ language sql stable as $$
   select coalesce(current_setting('request.headers', true)::json ->> 'x-duo-code', '')
 $$;
 
+-- Les nouveaux projets Supabase ne donnent aucun droit par défaut : on autorise l'app,
+-- les règles ci-dessous limitant ensuite l'accès aux lignes du code du duo.
+grant select, insert, update, delete on public.records to anon;
+grant execute on function public.duo_code() to anon;
+
 alter table public.records enable row level security;
 drop policy if exists "duo" on public.records;
 create policy "duo" on public.records for all
