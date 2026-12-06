@@ -1,0 +1,14 @@
+# Déploiement Netlify de l'app Revente Duo (dossier revente/)
+[build]
+  base = "revente"
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Le service worker doit toujours être relu pour que les mises à jour arrivent sur les téléphones
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
