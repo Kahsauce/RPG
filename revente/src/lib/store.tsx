@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AnyRecord, Contribution, Item, Kind, SearchRange, Settings, Watch, Withdrawal } from './types';
-import { getSyncConfig, pullAll, pushRecords, subscribe, uploadPhoto, type SyncConfig } from './sync';
+import { getSyncConfig, notifyChanged, pullAll, pushRecords, subscribe, uploadPhoto, type SyncConfig } from './sync';
 import { dataUrlToBlob, isLocalPhoto } from './photos';
 
 const KEY = 'revente-duo:data';
@@ -111,7 +111,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         for (const r of toPush) if (out[r.id]?.updatedAt === r.updatedAt) out[r.id] = r;
         return out;
       });
-      if (toPush.length) await pushRecords(config, toPush);
+      if (toPush.length) {
+        await pushRecords(config, toPush);
+        notifyChanged();
+      }
       // ne retire de la file que ce qui n'a pas été re-modifié pendant l'envoi
       for (const r of toPush) if (dataRef.current[r.id]?.updatedAt === r.updatedAt) dirty.current.delete(r.id);
       persistDirty();
@@ -134,7 +137,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     doSync();
     const onVisible = () => document.visibilityState === 'visible' && doSync();
     document.addEventListener('visibilitychange', onVisible);
-    const unsub = subscribe(config, (r) => setData((d) => mergeRecords(d, [r])));
+    const unsub = subscribe(config, () => doSync());
     const poll = window.setInterval(doSync, 60_000);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);

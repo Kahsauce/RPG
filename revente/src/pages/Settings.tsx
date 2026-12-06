@@ -1,9 +1,16 @@
 import { useState } from 'react';
 import { useStore } from '../lib/store';
-import { getSavedSyncFields, hasBuiltInServer, setSyncConfig } from '../lib/sync';
+import { getSavedSyncFields, hasBuiltInServer, MIN_CODE_LENGTH, setSyncConfig } from '../lib/sync';
 import type { Settings as S } from '../lib/types';
 import { Field, num } from '../ui';
 import { defaultHidden, PLATFORMS, REGIONS } from '../lib/links';
+
+function generateCode() {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const r = crypto.getRandomValues(new Uint8Array(16));
+  const s = Array.from(r, (b) => chars[b % chars.length]).join('');
+  return `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}`;
+}
 
 export function Settings() {
   const { settings, save, sync, exportJson, importJson } = useStore();
@@ -37,6 +44,7 @@ export function Settings() {
 
   const saveSync = (e: React.FormEvent) => {
     e.preventDefault();
+    if (sf.group.trim().length < MIN_CODE_LENGTH) return alert(`Le code du duo doit faire au moins ${MIN_CODE_LENGTH} caractères.`);
     setSyncConfig({ url: sf.url.trim(), key: sf.key.trim(), group: sf.group.trim() });
     sync.reconfigure();
     setMsg('Synchro configurée');
@@ -125,6 +133,11 @@ export function Settings() {
         <Field label="Code du duo" hint="Pas de mot de passe : le même code sur les deux téléphones suffit. Choisissez-le long et difficile à deviner.">
           <input value={sf.group} onChange={(e) => setSf({ ...sf, group: e.target.value })} placeholder="ex. renard-bleu-8241-violon" />
         </Field>
+        {!sf.group && (
+          <button type="button" className="link" onClick={() => setSf({ ...sf, group: generateCode() })}>
+            Générer un code (à recopier ensuite sur l'autre téléphone)
+          </button>
+        )}
         <div className="form-actions">
           {sync.config && <button type="button" onClick={sync.refresh}>Synchroniser</button>}
           <button className="primary" type="submit">Connecter</button>

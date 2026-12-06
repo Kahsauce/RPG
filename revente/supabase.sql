@@ -1,4 +1,7 @@
--- À coller dans Supabase > SQL Editor > New query, puis "Run".
+-- Revente Duo : à coller dans Supabase > SQL Editor > New query, puis "Run".
+-- Peut être relancé sans risque.
+
+-- 1. Table des données (une ligne par achat, apport, retrait, recherche…)
 create table if not exists public.records (
   group_id   text   not null,
   id         text   not null,
@@ -8,22 +11,23 @@ create table if not exists public.records (
   primary key (group_id, id)
 );
 
+-- 2. Accès : uniquement aux lignes du « code du duo » envoyé par l'app (pas de mot de passe)
+create or replace function public.duo_code() returns text
+language sql stable as $$
+  select coalesce(current_setting('request.headers', true)::json ->> 'x-duo-code', '')
+$$;
+
 alter table public.records enable row level security;
-
--- Accès par la clé "anon" ; la séparation se fait par le code du duo (group_id).
 drop policy if exists "duo" on public.records;
-create policy "duo" on public.records for all using (true) with check (true);
+create policy "duo" on public.records for all
+  using (length(public.duo_code()) >= 8 and group_id = public.duo_code())
+  with check (length(public.duo_code()) >= 8 and group_id = public.duo_code());
 
--- Mise à jour en temps réel entre les deux téléphones
-alter publication supabase_realtime add table public.records;
-
--- Photos : bucket public « photos » (les fichiers sont rangés par code du duo)
+-- 3. Photos : dossier public (adresses impossibles à deviner), ajout seulement, pas de liste
 insert into storage.buckets (id, name, public) values ('photos', 'photos', true)
 on conflict (id) do nothing;
 
 drop policy if exists "duo photos read" on storage.objects;
 drop policy if exists "duo photos write" on storage.objects;
 drop policy if exists "duo photos update" on storage.objects;
-create policy "duo photos read"   on storage.objects for select using (bucket_id = 'photos');
-create policy "duo photos write"  on storage.objects for insert with check (bucket_id = 'photos');
-create policy "duo photos update" on storage.objects for update using (bucket_id = 'photos');
+create policy "duo photos write" on storage.objects for insert with check (bucket_id = 'photos');

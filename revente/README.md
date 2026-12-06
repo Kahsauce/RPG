@@ -48,15 +48,17 @@ npm run build    # version de production dans dist/
 
 ## Synchro entre les deux téléphones (Supabase, gratuit)
 
+Le projet Supabase du duo est déjà intégré dans l'app (adresse + clé publishable dans `src/lib/sync.ts`).
+
+1. **Une seule fois** : Supabase → SQL Editor → New query → coller `supabase.sql` → Run.
+2. Sur un téléphone : Réglages → « Générer un code » → Connecter.
+3. Sur l'autre téléphone : saisir **le même code** → Connecter.
+
+Pas de mot de passe : le code du duo est la clé. La base ne renvoie que les lignes de ce code
+(règle dans `supabase.sql`), donc sans le code, la clé publishable seule ne donne accès à rien.
+Ne jamais mettre la clé `sb_secret_...` dans l'app.
+
 Sans synchro, les données restent sur le téléphone (sauvegarde possible en JSON dans les réglages).
-
-1. Créer un projet sur https://supabase.com (gratuit).
-2. SQL Editor → coller le contenu de `supabase.sql` → Run (crée la table et l'espace pour les photos).
-3. Bouton **Connect** (ou Project Settings → API Keys) : copier la **Project URL** (https://xxxx.supabase.co) et la **publishable key** (`sb_publishable_...`). Jamais la clé `sb_secret_...`.
-4. Soit les mettre dans `.env` (voir `.env.example`) avant le build, soit les saisir dans **Réglages** de l'app.
-5. Sur les deux téléphones, saisir le **même code du duo** (long, difficile à deviner) → Connecter.
-
-> Pas de mot de passe : le code du duo sert de clé. Choisissez-le long et ne le partagez qu'entre vous deux.
 
 ## Mettre en ligne pour l'installer sur les téléphones
 

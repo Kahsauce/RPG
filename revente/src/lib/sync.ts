@@ -1,9 +1,10 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type { AnyRecord } from './types';
 
 /**
- * Synchro optionnelle entre les deux téléphones via une table Supabase `records`.
- * Les deux personnes utilisent le même « code du duo » (group_id).
+ * Synchro entre les deux téléphones via une table Supabase `records`.
+ * Pas de mot de passe : le « code du duo » est envoyé dans l'en-tête x-duo-code
+ * et les règles de la base (supabase.sql) ne donnent accès qu'aux lignes de ce code.
  */
 export interface SyncConfig {
   url: string;
@@ -11,30 +12,46 @@ export interface SyncConfig {
   group: string;
 }
 
+/** Projet Supabase du duo. La clé « publishable » est faite pour être dans l'app. */
+const DEFAULT_URL = import.meta.env.VITE_SUPABASE_URL || 'https://yteqtizlxqbyfunbtznr.supabase.co';
+const DEFAULT_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_Uzcbvq1KUMLQ7kISK5moQQ_D6jIgO2D';
+
+export const MIN_CODE_LENGTH = 8;
 const CFG_KEY = 'revente-duo:sync';
 
 export function getSyncConfig(): SyncConfig | null {
-  const saved = JSON.parse(localStorage.getItem(CFG_KEY) ?? '{}') as Partial<SyncConfig>;
-  const url = saved.url || import.meta.env.VITE_SUPABASE_URL;
-  const key = saved.key || import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const saved = getSavedSyncFields();
+  const url = saved.url || DEFAULT_URL;
+  const key = saved.key || DEFAULT_KEY;
   const group = saved.group?.trim();
-  return url && key && group ? { url, key, group } : null;
+  return url && key && group && group.length >= MIN_CODE_LENGTH ? { url, key, group } : null;
 }
 
 export function getSavedSyncFields(): Partial<SyncConfig> {
-  return JSON.parse(localStorage.getItem(CFG_KEY) ?? '{}');
+  try {
+    return JSON.parse(localStorage.getItem(CFG_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
 }
 
 export function setSyncConfig(cfg: Partial<SyncConfig>) {
   localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
 }
 
-export const hasBuiltInServer = () => Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
+export const hasBuiltInServer = () => Boolean(DEFAULT_URL && DEFAULT_KEY);
 
 const clients = new Map<string, SupabaseClient>();
 function client(cfg: SyncConfig) {
-  const k = cfg.url + cfg.key;
-  if (!clients.has(k)) clients.set(k, createClient(cfg.url, cfg.key, { auth: { persistSession: false } }));
+  const k = [cfg.url, cfg.key, cfg.group].join('|');
+  if (!clients.has(k))
+    clients.set(
+      k,
+      createClient(cfg.url, cfg.key, {
+        auth: { persistSession: false },
+        global: { headers: { 'x-duo-code': cfg.group } },
+      }),
+    );
   return clients.get(k)!;
 }
 
@@ -67,31 +84,46 @@ export async function pullAll(cfg: SyncConfig): Promise<AnyRecord[]> {
   }
 }
 
-/** Envoie une photo dans le stockage Supabase (bucket public « photos ») et renvoie son URL. */
+/** Envoie une photo dans le stockage Supabase (bucket « photos ») et renvoie son URL. */
 export async function uploadPhoto(cfg: SyncConfig, path: string, blob: Blob): Promise<string> {
   const sb = client(cfg);
-  const { error } = await sb.storage.from('photos').upload(`${cfg.group}/${path}`, blob, {
-    contentType: blob.type || 'image/jpeg',
-    upsert: true,
-  });
+  const full = `${await channelId(cfg.group)}/${path}`;
+  const { error } = await sb.storage.from('photos').upload(full, blob, { contentType: blob.type || 'image/jpeg' });
   if (error) throw new Error('Photo : ' + error.message);
-  return sb.storage.from('photos').getPublicUrl(`${cfg.group}/${path}`).data.publicUrl;
+  return sb.storage.from('photos').getPublicUrl(full).data.publicUrl;
 }
 
-export function subscribe(cfg: SyncConfig, onRecord: (r: AnyRecord) => void): () => void {
+/** Identifiant dérivé du code (le code lui-même n'apparaît jamais dans une URL). */
+async function channelId(group: string) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('revente-duo:' + group));
+  return Array.from(new Uint8Array(buf).slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Temps réel : chaque téléphone prévient l'autre (« ça a changé ») après un envoi ;
+ * l'autre recharge alors les données. Aucune donnée ne passe par ce canal.
+ */
+let liveChannel: RealtimeChannel | null = null;
+
+export function subscribe(cfg: SyncConfig, onChange: () => void): () => void {
   const sb = client(cfg);
-  const channel = sb
-    .channel('records-' + cfg.group)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'records', filter: `group_id=eq.${cfg.group}` },
-      (payload) => {
-        const row = payload.new as Partial<Row>;
-        if (row?.data) onRecord(row.data);
-      },
-    )
-    .subscribe();
+  let closed = false;
+  let channel: RealtimeChannel | null = null;
+  channelId(cfg.group).then((id) => {
+    if (closed) return;
+    channel = sb
+      .channel('duo-' + id, { config: { broadcast: { self: false } } })
+      .on('broadcast', { event: 'changed' }, () => onChange())
+      .subscribe();
+    liveChannel = channel;
+  });
   return () => {
-    sb.removeChannel(channel);
+    closed = true;
+    if (channel) sb.removeChannel(channel);
+    if (liveChannel === channel) liveChannel = null;
   };
+}
+
+export function notifyChanged() {
+  liveChannel?.send({ type: 'broadcast', event: 'changed', payload: {} });
 }
